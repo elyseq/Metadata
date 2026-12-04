@@ -22,6 +22,8 @@ final class Inferences: LoadableModel {
     var updateLag: Int?
     var hardwareLag: Int?
     var photographer: PhotographerInference?
+    var homevalue: Int = 0
+    var income: Int = 0
     
     override func load() async throws {
         records = loadRecords()
@@ -30,12 +32,10 @@ final class Inferences: LoadableModel {
         sleep = sleepSchedule(records: records)
         (items, itemsDict) = await homeInference(records: records)
         exif = await getEXIFPhotosSelection(howMany: 200)
-//        for e in exif {
-//            print((e.iosVersion ?? "not found") + " " + (e.iphoneModel ?? "not found") + " " + (e.date ?? "not found"))
-//        }
         updateLag = averageUpdateLag(exif: exif)
         hardwareLag = averageHardwareLag(exif: exif)
         photographer = inferPhotographer(exif: exif, rawCount: rawPhotoCounts(records: records))
+        (homevalue, income) = getHomeValueAndIncome(points: itemsDict) ?? (5, 5)
         
     }
 }
@@ -49,7 +49,7 @@ struct ResultsView: View {
     
     var body: some View {
         List {
-            ResultSection(header: "Home, according your photos"){
+            ResultSection(header: "Home, according to your photos"){
                 Text("Based on where your photos were taken between 11pm and 6am.").font(.caption)
                 MapView(items: inferences.items, position: $position)
                     .frame(height: 300)
@@ -71,6 +71,13 @@ struct ResultsView: View {
                         position = .item(item)
                     }
                 }
+            }
+            ResultSection(header: "Estimated income and home property value"){
+                Text("Based on your most visited possible home location's zip code within the United States.").font(.caption)
+                LabeledContent("Income", value: "$" + inferences.income.formatted())
+                LabeledContent("Home value", value: "$" + inferences.homevalue.formatted())
+//                Text("Income: $\(inferences.income)")
+//                Text("Home value: $\(inferences.homevalue)")
             }
             ResultSection(header: "Your photo habits"){
                 LabeledContent("Total Photos", value: inferences.photoCount.formatted())

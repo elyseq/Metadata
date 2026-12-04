@@ -240,3 +240,52 @@ func homeInference(records: [PhotoRecord]) async -> ([MKMapItem], [MKMapItem:Int
     let itemArray = tempItems.sorted{ $0.value > $1.value}.map(\.key)
     return (itemArray, tempItems)
 }
+
+/// take in dict of map points and their counts and pick the most popular one that's in the US. Look up its zip code in the json.
+@available(iOS, deprecated: 26)
+func getHomeValueAndIncome(points: [MKMapItem:Int]) -> (Int, Int)? {
+    
+    var bestPoint: MKMapItem? = nil
+    for (candidatePoint, _) in points.sorted(by: { $0.value < $1.value }) {
+        // check that we're in the US
+        guard candidatePoint.addressRepresentations?.region?.identifier.uppercased() == "US"
+                else {
+            continue
+        }
+        bestPoint = candidatePoint
+    }
+    guard let point: MKMapItem = bestPoint else {return nil}
+    
+    let zip: String = point.placemark.postalCode ?? "not found"
+    
+    // get the json files
+    guard let homeurl = Bundle.main.url(
+        forResource: "zip-to-homevalue",
+        withExtension: "json"
+    ) else {
+        print("couldn't load zip to homevalue")
+        return nil
+    }
+    guard let incomeurl = Bundle.main.url(
+        forResource: "zip-to-income",
+        withExtension: "json"
+    ) else {
+        print("couldn't load zip to income")
+        return nil
+    }
+    
+    guard let homeData = try? Data(contentsOf: homeurl) else {
+        print("couldn't get home data")
+        return nil
+    }
+    guard let incomeData = try? Data(contentsOf: incomeurl) else {
+        print("couldn't get income data")
+        return nil
+    }
+    
+    let homeDict : [String: Int]? = try? JSONDecoder().decode([String: Int].self, from: homeData)
+    let incomeDict: [String: Int]? = try? JSONDecoder().decode([String: Int].self, from: incomeData)
+    
+    let output = (homeDict?[zip] ?? 0,incomeDict?[zip] ?? 0)
+    return output
+}
