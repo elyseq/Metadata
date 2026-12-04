@@ -59,12 +59,12 @@ struct ResultsView: View {
                         isShowingFullMap = true
                     }
                 
-                ForEach($inferences.items, id: \.name) {$item in
+                ForEach($inferences.items, id: \.self) {$item in
                     HStack(){
                         Text("\(inferences.itemsDict[item]!)")
                         VStack(alignment: .leading) {
                             Text(item.name ?? "Name")
-                            Text(item.addressRepresentations?.cityWithContext ?? "City")
+                            Text(cityLabel(for: item))
                                 .font(.caption)
                         }}
                     .onTapGesture {
@@ -129,6 +129,14 @@ struct ResultsView: View {
     }
 }
 
+private func cityLabel(for item: MKMapItem) -> String {
+    let placemark = item.placemark
+    let label = [placemark.locality, placemark.administrativeArea]
+        .compactMap { $0 }
+        .joined(separator: ", ")
+    return label.isEmpty ? "City" : label
+}
+
 private struct MapView: View {
     let items: [MKMapItem]
     @Binding var position: MapCameraPosition
@@ -136,7 +144,7 @@ private struct MapView: View {
     var body: some View {
         Map(position: $position, interactionModes: interactionModes) {
             ForEach(items, id: \.self){ item in
-                Marker("\(item.name ?? "Unknown")", coordinate: item.location.coordinate)
+                Marker("\(item.name ?? "Unknown")", coordinate: item.placemark.coordinate)
             }
         }
         .onMapCameraChange { context in

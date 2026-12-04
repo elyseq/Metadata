@@ -230,25 +230,31 @@ func homeInference(records: [PhotoRecord]) async -> ([MKMapItem], [MKMapItem:Int
     
     var tempItems = [MKMapItem:Int]()
     for (home, num) in likelyHomes {
-        if let request = MKReverseGeocodingRequest(location: CLLocation(latitude: home.latitude, longitude: home.longitude)) {
-            let mapitems = try? await request.mapItems
-            if let mapitem = mapitems?.first {
-                tempItems[mapitem] = num
-            }
+        let location = CLLocation(latitude: home.latitude, longitude: home.longitude)
+        if let placemark = await reverseGeocode(location) {
+            let mapItem = MKMapItem(placemark: MKPlacemark(placemark: placemark))
+            tempItems[mapItem] = num
         }
     }
     let itemArray = tempItems.sorted{ $0.value > $1.value}.map(\.key)
     return (itemArray, tempItems)
 }
 
+func reverseGeocode(_ location: CLLocation) async -> CLPlacemark? {
+    await withCheckedContinuation { continuation in
+        CLGeocoder().reverseGeocodeLocation(location) { placemarks, _ in
+            continuation.resume(returning: placemarks?.first)
+        }
+    }
+}
+
 /// take in dict of map points and their counts and pick the most popular one that's in the US. Look up its zip code in the json.
-@available(iOS, deprecated: 26)
 func getHomeValueAndIncome(points: [MKMapItem:Int]) -> (Int, Int)? {
     
     var bestPoint: MKMapItem? = nil
     for (candidatePoint, _) in points.sorted(by: { $0.value < $1.value }) {
         // check that we're in the US
-        guard candidatePoint.addressRepresentations?.region?.identifier.uppercased() == "US"
+        guard candidatePoint.placemark.isoCountryCode?.uppercased() == "US"
                 else {
             continue
         }
