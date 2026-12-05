@@ -1,4 +1,4 @@
-201~200~**Privacy Policy**
+*Privacy Policy*
 
 This privacy policy applies to the Photo Library Analysis app for mobile devices, together with any related services operated by MERJ (collectively, the "Application"). MERJ is hereby referred to as the "Service Provider".
 
