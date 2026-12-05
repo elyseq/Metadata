@@ -21,6 +21,9 @@ struct ContentView: View {
                     Text("Next")
                 }.disabled(!hasPhotoAccess)
             }
+        }.task {
+            let status = await requestAccess()
+            hasPhotoAccess = status == .authorized
         }
     }
 }
