@@ -22,7 +22,7 @@ struct SettingsView: View {
                     let status = await requestAccess()
                     hasPhotoAccess = status == .authorized
                 }
-            }.disabled(!hasPhotoAccess).foregroundStyle(hasPhotoAccess ? .gray : .primary)
+            }.disabled(hasPhotoAccess)
         }
     }
 }

@@ -25,6 +25,9 @@ struct ContentView: View {
             let status = await requestAccess()
             hasPhotoAccess = status == .authorized
         }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.mini)
+        .padding(.horizontal, 40)
     }
 }
 
