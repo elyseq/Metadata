@@ -22,7 +22,7 @@ struct ContentView: View {
                 }.disabled(!hasPhotoAccess)
             }
         }.task {
-            let status = await requestAccess()
+            let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
             hasPhotoAccess = status == .authorized
         }
         .buttonStyle(.borderedProminent)
