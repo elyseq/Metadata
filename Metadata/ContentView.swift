@@ -27,7 +27,6 @@ struct ContentView: View {
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.mini)
-        .padding(.horizontal, 40)
     }
 }
 
