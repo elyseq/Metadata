@@ -11,7 +11,7 @@ import Photos
 
 struct ContentView: View {
 
-    @State private var hasPhotoAccess = false
+    @State private var hasPhotoAccess = Metadata.hasPhotoAccess()
 
     var body: some View {
         NavigationStack {
@@ -21,10 +21,9 @@ struct ContentView: View {
                     Text("Next")
                 }.disabled(!hasPhotoAccess)
             }
-        }.task {
-            let status = await requestAccess()
-            hasPhotoAccess = status == .authorized
         }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.mini)
     }
 }
 

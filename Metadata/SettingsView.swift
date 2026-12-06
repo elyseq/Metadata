@@ -14,15 +14,17 @@ struct SettingsView: View {
     
     var body: some View {
         VStack {
-            Text("Metadata")
+            Text("Welcome")
                 .font(.largeTitle)
+            
+            Text("Current Photo Library Access: \(getAccessStatusString())")
 
-            Button("Allow Photo Library Access") {
+            Button((getAccessStatus() == .notDetermined) ? "Allow Photo Library Access" : "Go to Settings") {
                 Task {
-                    let status = await requestAccess()
-                    hasPhotoAccess = status == .authorized
+                    _ = await requestAccess();
+                    hasPhotoAccess = Metadata.hasPhotoAccess()
                 }
-            }.disabled(!hasPhotoAccess).foregroundStyle(hasPhotoAccess ? .gray : .primary)
+            }
         }
     }
 }
