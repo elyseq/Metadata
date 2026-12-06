@@ -5,29 +5,6 @@
 //  Created by Elyse Q on 11/8/26.
 //
 
-//var isAuthorized: Bool {
-//    get async {
-//        let status = AVCaptureDevice.authorizationStatus(for: .video)
-//        
-//        // Determine if the user previously authorized camera access.
-//        var isAuthorized = status == .authorized
-//        
-//        // If the system hasn't determined the user's authorization status,
-//        // explicitly prompt them for approval.
-//        if status == .notDetermined {
-//            isAuthorized = await AVCaptureDevice.requestAccess(for: .video)
-//        }
-//        
-//        return isAuthorized
-//    }
-//}
-//
-//func setUpCaptureSession() async {
-//    guard await isAuthorized else { return }
-//    // Set up the capture session.
-//}
-
-
 import Foundation
 import Photos
 import CoreLocation
@@ -47,18 +24,47 @@ extension CLLocationCoordinate2D: @retroactive Hashable {
 
 
 func requestAccess() async -> PHAuthorizationStatus {
-    let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-
-    if status == .notDetermined {
-        return await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+    let  status = getAccessStatus()
+    switch status {
+    case .notDetermined:
+        await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+    default:
+        // System settings:
+        let url = URL(string: UIApplication.openSettingsURLString)!
+        await UIApplication.shared.open(url)
     }
-
-    return status
+    
+    return getAccessStatus()
 }
 
-func hasFullAccess() async -> Bool {
-    let status = await requestAccess()
-    return status == .authorized
+func getAccessStatus() -> PHAuthorizationStatus {
+    return PHPhotoLibrary.authorizationStatus(for: .readWrite)
+}
+
+func getAccessStatusString() -> String {
+    return switch getAccessStatus() {
+    case .notDetermined:
+        "unset"
+    case .restricted:
+        "restricted"
+    case .denied:
+        "denied"
+    case .authorized:
+        "full"
+    case .limited:
+        "limited"
+    @unknown default:
+        "unknown"
+    }
+}
+
+func hasPhotoAccess() -> Bool {
+    return switch getAccessStatus() {
+    case .authorized, .limited:
+        true
+    default :
+        false
+    }
 }
 
 
@@ -174,25 +180,13 @@ func getEXIFPhotosSelection(howMany: Int) async -> [EXIFData] {
     
     let indices = randomIndexSet(count: howMany, in: 0..<assets.count)
     var photos: [EXIFData] = []
-    
+    guard assets.count > 0 else { return photos }
     for asset in assets.objects(at: indices) {
         if let exif = await getEXIFMetadata(for: asset) {
             photos.append(exif)
         }
     }
     return photos
-}
-
-
-func sampleInferences(records: [PhotoRecord]) -> Bool {
-    let screenshots = records.filter(\.isScreenshot).count
-    
-    // Photos per year
-    let byYear = Dictionary(grouping: records) {
-        Calendar.current.component(.year, from: $0.created ?? .distantPast)
-    }.mapValues(\.count)
-    
-    return true
 }
 
 func likelyHome(records: [PhotoRecord]) -> String {

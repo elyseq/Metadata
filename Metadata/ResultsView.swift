@@ -24,6 +24,7 @@ final class Inferences: LoadableModel {
     var photographer: PhotographerInference?
     var homevalue: Int = 0
     var income: Int = 0
+    var graphData: GraphData?
     
     override func load() async throws {
         records = loadRecords()
@@ -36,6 +37,7 @@ final class Inferences: LoadableModel {
         hardwareLag = averageHardwareLag(exif: exif)
         photographer = inferPhotographer(exif: exif, rawCount: rawPhotoCounts(records: records))
         (homevalue, income) = getHomeValueAndIncome(points: itemsDict) ?? (5, 5)
+        graphData = getGraphData(records: records)
         
     }
 }
@@ -119,6 +121,16 @@ struct ResultsView: View {
                     LabeledContent("How long you wait to update iOS", value: formatDuration (days: updateLag))
                     Text("i.e how vulnerable you are").font(.caption)
                 }
+            }
+            ResultSection(header: "Graphs"){
+                
+                    ResultsSubheader(title: "Photos by hour")
+                    HourGraphView(photosPerHour: inferences.graphData?.photosPerHour ?? [:])
+                    ResultsSubheader(title: "Photos by day")
+                    WeekGraphView(photosPerWeekDay: inferences.graphData?.photosPerWeekDay ?? [:])
+                    ResultsSubheader(title: "Photos by month")
+                    MonthGraphView(photosPerMonthAllTime: inferences.graphData?.photosPerMonthAllTime ?? [:])
+                
             }
         }
         .listStyle(SidebarListStyle())

@@ -141,7 +141,7 @@ nonisolated func sleepSchedule(records: [PhotoRecord],
 nonisolated struct IOSVersion: Hashable, Comparable, Sendable {
     let components: [Int]
     let suffix: String  // "(a)", "(c)" for security responses, otherwise ""
-
+    
     init?(_ string: String) {
         let parts = string.trimmingCharacters(in: .whitespaces).split(separator: " ", maxSplits: 1)
         guard let numeric = parts.first else { return nil }
@@ -151,7 +151,7 @@ nonisolated struct IOSVersion: Hashable, Comparable, Sendable {
         components = parsed.compactMap { $0 } + Array(repeating: 0, count: max(0, 3 - parsed.count))
         suffix = parts.count > 1 ? String(parts[1]) : ""
     }
-
+    
     static func < (lhs: IOSVersion, rhs: IOSVersion) -> Bool {
         if lhs.components != rhs.components {
             return lhs.components.lexicographicallyPrecedes(rhs.components)
@@ -204,7 +204,7 @@ nonisolated func dayNumber<S: StringProtocol>(_ string: S) -> Int? {
 nonisolated func averageUpdateLag(exif: [EXIFData]) -> Int? {
     let releases = IOSReleaseHistory.releases
     let releasesByVersion = Dictionary(releases.map { ($0.version, $0) }, uniquingKeysWith: { first, _ in first })
-
+    
     var lags: [Int] = []
     for photo in exif {
         guard photo.iphoneModel?.hasPrefix("iPhone") ?? true,  // skip Canon etc.; allow a missing model
@@ -215,16 +215,16 @@ nonisolated func averageUpdateLag(exif: [EXIFData]) -> Int? {
               let photoDay = dayNumber(dateString),
               photoDay >= installed.day                         // date earlier than the release means a wrong clock
         else { continue }
-
+        
         // The first update the user could have installed but hadn't by the time of the photo
         let firstMissedUpdate = releases
             .filter { $0.availableToAllIPhones && $0.version > version && $0.day <= photoDay }
             .map(\.day)
             .min()
-
+        
         lags.append(firstMissedUpdate.map { photoDay - $0 } ?? 0)
     }
-
+    
     guard !lags.isEmpty else { return nil }
     return Int((Double(lags.reduce(0, +)) / Double(lags.count)).rounded())
 }
@@ -267,7 +267,7 @@ nonisolated func normalizedModelName(_ name: String) -> String {
 /// SE and "e" models (16e, 17e) — a newer budget phone isn't an upgrade for a flagship owner.
 nonisolated func isBudgetModel(_ normalizedName: String) -> Bool {
     normalizedName.hasPrefix("iphone se")
-        || (normalizedName.last == "e" && normalizedName.dropLast().last?.isNumber == true)
+    || (normalizedName.last == "e" && normalizedName.dropLast().last?.isNumber == true)
 }
 
 /// Models in one lineup ship up to ~6 weeks apart (iPhone X after 8, XR after XS, 14 Plus after 14 Pro),
@@ -278,7 +278,7 @@ nonisolated func averageHardwareLag(exif: [EXIFData]) -> Int? {
     let models = IPhoneModelHistory.models
     // EXIF can't tell the GSM and CDMA iPhone 4 apart; keep the first (earlier) one
     let modelsByName = Dictionary(models.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-
+    
     var lags: [Int] = []
     for photo in exif {
         guard let modelString = photo.iphoneModel,
@@ -287,17 +287,17 @@ nonisolated func averageHardwareLag(exif: [EXIFData]) -> Int? {
               let photoDay = dayNumber(dateString),
               photoDay >= owned.day                                         // before launch means a wrong clock
         else { continue }
-
+        
         // The first newer phone they could have bought but hadn't by the time of the photo
         let firstNewerModel = models
             .filter { !$0.isBudget && $0.day >= owned.day + minimumDaysBetweenLineups && $0.day <= photoDay }
             .map(\.day)
             .min()
-
-//        lags.append(firstNewerModel.map { photoDay - $0 } ?? 0) //phone lag option
+        
+        //        lags.append(firstNewerModel.map { photoDay - $0 } ?? 0) //phone lag option
         lags.append(photoDay - owned.day)       //phone age option
     }
-
+    
     guard !lags.isEmpty else { return nil }
     return Int((Double(lags.reduce(0, +)) / Double(lags.count)).rounded())
 }
@@ -348,7 +348,7 @@ nonisolated struct PhotographerInference {
         case notEnoughData, probablyNot, hobbyist, likelyPhotographer
         var summary: String {
             switch self {
-                case .notEnoughData: return "Not enough data to make a decision"
+            case .notEnoughData: return "Not enough data to make a decision"
             case .probablyNot: return "Probably not a photographer"
             case .hobbyist: return "Hobbyist photographer"
             case .likelyPhotographer: return "Likely a photographer"
@@ -452,8 +452,28 @@ nonisolated func inferPhotographer(exif: [EXIFData], rawCount: Int) -> Photograp
         if score >= PhotographerHeuristics.photographerScore {verdict = .likelyPhotographer}
         else if score >= PhotographerHeuristics.hobbyistScore {verdict = .hobbyist}
         else {verdict = .probablyNot}
-}
+    }
     return PhotographerInference(verdict: verdict, exifSampleSize: n, dedicatedCameraShare: dedicated, rawCount: rawCount, manualModeCount: manual, topCameraModels: topCameras)
     
 }
 
+struct GraphData {
+    var photosPerHour: [Int: Int]=[:];
+    var photosPerWeekDay: [WeekDay: Int]=[:];
+    var photosPerMonthAllTime: [YearMonth: Int]=[:];
+}
+
+func getGraphData(records: [PhotoRecord]) -> GraphData {
+    var data = GraphData();
+    
+    
+    for record in records {
+        if let date = record.created {
+            data.photosPerHour[Calendar.current.component(.hour, from: date), default: 0] += 1;
+            data.photosPerWeekDay[WeekDay(rawValue: Calendar.current.component(.weekday, from: date))!, default: 0] += 1;
+            data.photosPerMonthAllTime[YearMonth(year: Calendar.current.component(.year, from: date), month: Calendar.current.component(.month, from: date)), default: 0] += 1;
+        }
+    }
+    
+    return data;
+}
