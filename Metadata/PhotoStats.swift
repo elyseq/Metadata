@@ -54,6 +54,124 @@ nonisolated func nightOf( date: Date, calendar: Calendar = .current) -> Date {
     return calendar.startOfDay(for: date.addingTimeInterval(-shift))
 }
 
+nonisolated struct Hospital: Hashable {
+    let name: String
+    let lat: Double
+    let long: Double
+    let beds: Int? // just in case we want it!
+    let radius: Double // in meters.
+}
+
+nonisolated func loadHospitalDict(filename: String = "ushospitals") -> [String: [String: String]]? {
+    guard let url = Bundle.main.url(forResource: filename, withExtension: "csv") else { return nil }
+    let text = try? String(contentsOf: url, encoding: .utf8)
+    let rows = text!.components(separatedBy: .newlines).filter { !$0.isEmpty }
+    let headers = rows[0].split(separator: ",").map(String.init)
+
+    var table: [String: [String: String]] = [:]
+
+    for row in rows.dropFirst() {
+        let fields = row.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+        guard fields.count == headers.count,
+              let idIndex = headers.firstIndex(of: "latitude_hash") else { continue }
+
+        let record = Dictionary(uniqueKeysWithValues: zip(headers, fields))
+        table[fields[idIndex]] = record
+    }
+    return table
+}
+
+nonisolated func parseCSVLine(_ line: String) -> [String] {
+    var fields: [String] = [], current = "", inQuotes = false
+    let chars = Array(line)
+    var i = 0
+    while i < chars.count {
+        let c = chars[i]
+        if c == "\"" {
+            if inQuotes, i + 1 < chars.count, chars[i + 1] == "\"" { current.append("\""); i += 1 } // escaped quote
+            else { inQuotes.toggle() }
+        } else if c == ",", !inQuotes {
+            fields.append(current); current = ""
+        } else {
+            current.append(c)
+        }
+        i += 1
+    }
+    fields.append(current)
+    return fields
+}
+
+nonisolated func loadHospitals(filename: String = "ushospitals") -> [Hospital] {
+    guard let url = Bundle.main.url(forResource: filename, withExtension: "csv"),
+          let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+    let rows = text.components(separatedBy: .newlines).filter { !$0.isEmpty }
+    guard let headerRow = rows.first else { return [] }
+    let headers = parseCSVLine(headerRow.replacingOccurrences(of: "\u{FEFF}", with: "")) // strip BOM
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+    guard let nameI = headers.firstIndex(of: "hospital"),
+          let latI = headers.firstIndex(of: "latitude"),
+          let lonI = headers.firstIndex(of: "longitude") else { print("missing columns: \(headers)"); return [] }
+    let bedsI = headers.firstIndex(of: "bed_count")
+
+    var out: [Hospital] = []
+    var skipped = 0
+    for row in rows.dropFirst() {
+        let f = parseCSVLine(row)
+        guard f.count == headers.count,
+              let lat = Double(f[latI]), let lon = Double(f[lonI]) else { skipped += 1; continue }
+        let beds = bedsI.flatMap { Int(f[$0]) }
+        out.append(Hospital(name: f[nameI], lat: lat, long: lon, beds: beds, radius: 550))
+    }
+    print("loaded \(out.count) hospitals, skipped \(skipped)")
+    return out
+}
+
+// a little geospatial area bucket
+nonisolated struct Cell: Hashable { let x: Int; let y: Int }
+
+nonisolated func cell(_ lat: Double, _ lon: Double) -> Cell {
+    Cell(x: Int(floor(lon / 0.01)), y: Int(floor(lat / 0.01)))
+}
+
+nonisolated func buildGrid() -> [Cell: [Hospital]] {
+    var grid: [Cell: [Hospital]] = [:]
+    for h in loadHospitals() { grid[cell(h.lat, h.long), default: []].append(h) }
+    return grid
+}
+
+
+nonisolated func likelyHospital(grid: [Cell: [Hospital]], lat: Double, long: Double, accuracy: Double = 0) -> Hospital? {
+    let c = cell(lat, long)
+    var best: (Hospital, Double)? = nil
+    for dx in -1...1 { for dy in -1...1 {
+        for h in grid[Cell(x: c.x + dx, y: c.y + dy)] ?? [] {
+            let userLocation = CLLocation(latitude: lat, longitude: long)
+            let gridLocation = CLLocation(latitude: h.lat, longitude: h.long)
+            let dist = userLocation.distance(from: gridLocation)
+            let slack = min(accuracy, 100) //forgive a bit of GPS error
+            guard dist <= h.radius + slack else { continue }
+            let score = dist / h.radius
+            if best == nil || score < best!.1 { best = (h, score) }
+        }
+    }}
+    return best?.0
+}
+
+nonisolated func hospitalVisits(records: [PhotoRecord]) -> [Hospital: Int] {
+    let grid = buildGrid()
+    var hospitals: [Hospital: Int] = [:]
+    for record in records {
+        guard let userLocation = record.location else { continue }
+        guard let hospitalGuess = likelyHospital(grid: grid, lat: userLocation.coordinate.latitude, long: userLocation.coordinate.longitude) else { continue }
+        hospitals[hospitalGuess] = (hospitals[hospitalGuess] ?? 0) + 1
+        print("name: " + hospitalGuess.name)
+        print("coords: " + userLocation.coordinate.latitude.formatted() + ", " + userLocation.coordinate.longitude.formatted())
+        print("date: " + record.created!.formatted())
+    }
+    
+    return hospitals
+}
+
 
 // likely sleeping locs
 nonisolated struct SleepingLocation {

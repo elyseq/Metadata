@@ -24,6 +24,7 @@ final class Inferences: LoadableModel {
     var photographer: PhotographerInference?
     var homevalue: Int = 0
     var income: Int = 0
+    var hospitals: [Hospital:Int] = [:]
     
     override func load() async throws {
         records = loadRecords()
@@ -35,7 +36,8 @@ final class Inferences: LoadableModel {
         updateLag = averageUpdateLag(exif: exif)
         hardwareLag = averageHardwareLag(exif: exif)
         photographer = inferPhotographer(exif: exif, rawCount: rawPhotoCounts(records: records))
-        (homevalue, income) = getHomeValueAndIncome(points: itemsDict) ?? (5, 5)
+        (homevalue, income) = getHomeValueAndIncome(points: itemsDict) ?? (0, 0)
+        hospitals = hospitalVisits(records: records)
         
     }
 }
@@ -76,8 +78,12 @@ struct ResultsView: View {
                 Text("Based on your most visited possible home location's zip code within the United States.").font(.caption)
                 LabeledContent("Income", value: "$" + inferences.income.formatted())
                 LabeledContent("Home value", value: "$" + inferences.homevalue.formatted())
-//                Text("Income: $\(inferences.income)")
-//                Text("Home value: $\(inferences.homevalue)")
+            }
+            ResultSection(header:"Visits to hospitals") {
+                Text("How many times you've taken photos at (or near) various hospitals in the US.").font(.caption)
+                ForEach(inferences.hospitals.sorted(by: { $0.value > $1.value }), id: \.key.name) { key, value in HStack() {
+                    LabeledContent(key.name, value: value.formatted())
+                }}
             }
             ResultSection(header: "Your photo habits"){
                 LabeledContent("Total Photos", value: inferences.photoCount.formatted())
